@@ -29,8 +29,10 @@ impl Passkey {
     /// # Errors
     ///
     /// Fails when the database query fails.
-    pub async fn user<U: Model<Key = i64>>(&self) -> laravel::Result<Option<U>> {
-        laravel::model::__query::<U>().find(self.user_id).await
+    pub async fn user<U: Model<Key: TryFrom<i64>>>(&self) -> laravel::Result<Option<U>> {
+        let key = U::Key::try_from(self.user_id)
+            .map_err(|_| crate::errors::fail("The passkey's user_id does not fit the user model's key."))?;
+        laravel::model::__query::<U>().find(key).await
     }
 
     /// The authenticator's name, from the AAGUID stored on the credential, such as

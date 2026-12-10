@@ -33,7 +33,7 @@ use laravel_passkey::PasskeyAuthenticatable;
 impl PasskeyAuthenticatable for User {}
 ```
 
-The user needs an integer key. Authenticators show the user's `name` and `email`; override `passkey_display_name` and `passkey_username` for other values.
+The user needs an integer key. Signed and unsigned keys are supported as long as their values fit in the signed 64-bit `passkeys.user_id` column. Authenticators show the user's `name` and `email`; override `passkey_display_name` and `passkey_username` for other values.
 
 Register the service provider in `src/app.rs` with your user model:
 

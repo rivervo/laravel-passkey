@@ -1,16 +1,19 @@
 mod common;
 
 use common::{Authenticator, User, create_user};
-use laravel::event;
+use laravel::auth::{Authenticatable, RememberToken};
+use laravel::hash::PasswordHash;
 use laravel::http::MiddlewareGroup;
 use laravel::http::middleware::Throttle;
+use laravel::model::{create, model};
 use laravel::testing::prelude::*;
+use laravel::{event, time::Timestamp};
 use laravel_passkey::events::PasskeyVerified;
-use laravel_passkey::{Passkey, PasskeysServiceProvider, actions};
+use laravel_passkey::{Passkey, PasskeyAuthenticatable, PasskeysServiceProvider, actions};
 use serde_json::json;
 
 /// Registers the authenticator's passkey for the user, as the registration routes do.
-async fn register(user: &User, authenticator: &mut Authenticator) -> laravel::Result<Passkey> {
+async fn register(user: &impl PasskeyAuthenticatable, authenticator: &mut Authenticator) -> laravel::Result<Passkey> {
     let options = actions::generate_registration_options(user).await?;
     let credential = serde_json::from_value(authenticator.register(options.to_browser())).expect("an attestation");
 
@@ -75,6 +78,58 @@ async fn a_browser_is_redirected_to_the_intended_page(app: Application) -> larav
         .await
         .assert_ok()
         .assert_json(json!({ "redirect": "http://localhost/billing" }));
+
+    Ok(())
+}
+
+#[model(table = "users")]
+#[derive(Authenticatable)]
+struct UnsignedUser {
+    id: u64,
+    name: String,
+    email: String,
+    #[serde(skip)]
+    password: PasswordHash,
+    #[serde(skip)]
+    remember_token: Option<RememberToken>,
+    created_at: Option<Timestamp>,
+    updated_at: Option<Timestamp>,
+}
+
+impl PasskeyAuthenticatable for UnsignedUser {}
+
+fn unsigned_app() -> Application {
+    common::base_configuration()
+        .with_providers(|providers| {
+            providers.add(PasskeysServiceProvider::<UnsignedUser>::new());
+        })
+        .with_auth(|auth, _| {
+            auth.session::<laravel::model::Users<UnsignedUser>>();
+        })
+        .create()
+}
+
+#[laravel::test(app = unsigned_app)]
+async fn a_user_with_an_unsigned_key_can_register_and_log_in(app: Application) -> laravel::Result<()> {
+    let user = create!(UnsignedUser {
+        name: "Taylor",
+        email: "taylor@example.com",
+        password: "password",
+    })
+    .await?;
+    let mut authenticator = Authenticator::new(1);
+    let passkey = register(&user, &mut authenticator).await?;
+    assert_eq!(passkey.user::<UnsignedUser>().await?.unwrap().id, user.id);
+    assert!(user.has_passkeys_enabled().await?);
+
+    let options = app.get("/passkeys/login/options").await;
+    let credential = authenticator.assert(&options.json()["options"]);
+    app.post("/passkeys/login")
+        .with_cookies_from(&options)
+        .json(json!({ "credential": credential }))
+        .await
+        .assert_ok()
+        .assert_authenticated_as(&user);
 
     Ok(())
 }

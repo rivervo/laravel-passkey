@@ -23,19 +23,19 @@ use crate::passkey::Passkey;
 /// impl PasskeyAuthenticatable for User {}
 /// ```
 ///
-/// The user needs an integer key, which the `passkeys` table's `user_id` column holds. The trait
+/// The user needs an integer key that fits in the `passkeys` table's signed 64-bit `user_id` column. The trait
 /// assumes a standard users table with `name` and `email` columns, which authenticators show
 /// during registration and account selection; override
 /// [`passkey_display_name`](Self::passkey_display_name) and
 /// [`passkey_username`](Self::passkey_username) for other values.
-pub trait PasskeyAuthenticatable: Model<Key = i64> + Authenticatable<Id = i64> {
+pub trait PasskeyAuthenticatable: Model<Key: TryFrom<i64> + TryInto<i64>> + Authenticatable<Id = Self::Key> {
     /// The user's passkeys: the `passkeys` relation, oldest first.
     fn passkeys(&self) -> impl Future<Output = laravel::Result<Vec<Passkey>>> + Send {
-        let id = self.auth_id();
+        let id = user_id(self);
 
         async move {
             Passkey::query()
-                .filter(Passkey::user_id.eq(id))
+                .filter(Passkey::user_id.eq(id?))
                 .order_by(Passkey::id)
                 .get()
                 .await
@@ -44,9 +44,9 @@ pub trait PasskeyAuthenticatable: Model<Key = i64> + Authenticatable<Id = i64> {
 
     /// Whether the user has any passkeys: `hasPasskeysEnabled`.
     fn has_passkeys_enabled(&self) -> impl Future<Output = laravel::Result<bool>> + Send {
-        let id = self.auth_id();
+        let id = user_id(self);
 
-        async move { Passkey::query().filter(Passkey::user_id.eq(id)).exists().await }
+        async move { Passkey::query().filter(Passkey::user_id.eq(id?)).exists().await }
     }
 
     /// The user's WebAuthn user handle: a stable identifier that doesn't reveal personal data,
@@ -76,11 +76,17 @@ pub trait PasskeyAuthenticatable: Model<Key = i64> + Authenticatable<Id = i64> {
 }
 
 /// `hash_hmac('sha256', "{table}|{key}", $secret)`, in lowercase hex.
-pub(crate) fn user_handle(table: &str, key: i64, secret: &str) -> String {
+fn user_handle(table: &str, key: impl std::fmt::Display, secret: &str) -> String {
     let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC accepts keys of any length");
     mac.update(format!("{table}|{key}").as_bytes());
 
     hex::encode(mac.finalize().into_bytes())
+}
+
+pub(crate) fn user_id<U: PasskeyAuthenticatable>(user: &U) -> laravel::Result<i64> {
+    user.auth_id()
+        .try_into()
+        .map_err(|_| crate::errors::fail("The user key does not fit in the passkeys.user_id column."))
 }
 
 /// The model's value of the column `name` as text, or `None` when the model has no such column

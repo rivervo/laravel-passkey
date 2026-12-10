@@ -22,7 +22,7 @@ use crate::config;
 use crate::errors::InvalidPasskey;
 use crate::events::{PasskeyDeleted, PasskeyRegistered, PasskeyVerified};
 use crate::passkey::Passkey;
-use crate::user::PasskeyAuthenticatable;
+use crate::user::{PasskeyAuthenticatable, user_id};
 use crate::webauthn::{self, RegistrationOptions, StoredCredential, VerificationOptions, encode};
 
 /// "Passkey not recognized. It may have been removed from your account."
@@ -116,7 +116,7 @@ pub async fn store_passkey<U: PasskeyAuthenticatable>(
     .to_value()?;
 
     let passkey = create!(Passkey {
-        user_id: user.auth_id(),
+        user_id: user_id(user)?,
         name: name,
         credential_id: credential_id,
         credential: stored,
@@ -199,7 +199,7 @@ pub async fn verify_passkey<U: PasskeyAuthenticatable>(
     let config = config::current();
     let relying_party = webauthn::relying_party(&config)?;
     let credential_id = encode(&credential.raw_id);
-    let expected_user = user.map(|user| user.auth_id());
+    let expected_user = user.map(user_id).transpose()?;
 
     let passkey = db::transaction(async |_| {
         let mut passkey = Passkey::query()

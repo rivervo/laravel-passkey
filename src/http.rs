@@ -17,7 +17,7 @@ use crate::config;
 use crate::errors::InvalidPasskey;
 use crate::passkey::Passkey;
 use crate::passkeys::Passkeys;
-use crate::user::PasskeyAuthenticatable;
+use crate::user::{PasskeyAuthenticatable, user_id};
 use crate::webauthn::{RegistrationOptions, VerificationOptions};
 
 /// The session key of the pending registration ceremony.
@@ -192,7 +192,7 @@ pub async fn destroy<U: PasskeyAuthenticatable>(
     passkey: Passkey,
     request: Request,
 ) -> laravel::Result<Response> {
-    if passkey.user_id != user.auth_id() {
+    if passkey.user_id != user_id(&user)? {
         laravel::abort!(403);
     }
 

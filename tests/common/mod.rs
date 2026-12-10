@@ -42,6 +42,16 @@ pub fn configure() -> ApplicationBuilder {
 }
 
 pub fn configure_with(provider: PasskeysServiceProvider<User>) -> ApplicationBuilder {
+    base_configuration()
+        .with_providers(|providers| {
+            providers.add(provider);
+        })
+        .with_auth(|auth, _| {
+            auth.session::<laravel::model::Users<User>>();
+        })
+}
+
+pub fn base_configuration() -> ApplicationBuilder {
     Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
@@ -49,12 +59,6 @@ pub fn configure_with(provider: PasskeysServiceProvider<User>) -> ApplicationBui
             ("APP_URL", ORIGIN),
             ("APP_KEY", "base64:2fl+Ktvkfl+Fuz4Qp/A75G2RTiWVA/ZoKZvp6fiiM10="),
         ])
-        .with_providers(|providers| {
-            providers.add(provider);
-        })
-        .with_auth(|auth, _| {
-            auth.session::<laravel::model::Users<User>>();
-        })
         .with_migrations(test_migrations())
         .refresh_database()
 }
