@@ -4,6 +4,17 @@ All notable changes to this package are documented here. The format follows [Kee
 
 ## Unreleased
 
+## 0.4.0 — 2026-12-10
+
+### Added
+
+- `PasskeysServiceProvider::throttle_middleware` replaces the configured throttle on the options and submission routes; an empty group disables it. Thanks @HarryTheWulf, #5.
+- Users with any signed or unsigned integer key that fits the `passkeys.user_id` column (`u64`, `u32`, `i32`…). Thanks @HarryTheWulf, #6.
+
+### Changed
+
+- `PasskeyAuthenticatable` now requires `Model<Key: TryFrom<i64> + TryInto<i64>> + Authenticatable<Id = Self::Key>` instead of `i64` keys, and `Passkey::user` accepts such models. Code that relied on `auth_id()` being `i64` through this trait needs a conversion.
+
 ## 0.3.0 — 2026-12-09
 
 ### Changed
