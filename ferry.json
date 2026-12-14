@@ -1,0 +1,9 @@
+{
+  "ports": "laravel/passkeys",
+  "parity": "partial",
+  "missing": [
+    "Custom response contracts (PasskeyLoginResponse and others)",
+    "Custom passkey model (Passkeys::usePasskeyModel)",
+    "Custom authenticator selection through action subclasses"
+  ]
+}
