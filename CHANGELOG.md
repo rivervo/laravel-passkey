@@ -2,9 +2,13 @@
 
 All notable changes to this package are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.5.0 — 2026-12-17
 
-- Supports laravel-rust 0.4: the requirement is now `>=0.3, <1`. Applications on laravel-rust 0.3 keep working.
+### Changed
+
+- Requires laravel-rust 0.4 (`laravel-rust = "0.4"`). The crate needed no code changes. Applications on laravel-rust 0.3 keep using 0.4.x. Thanks @MElkmeshi, #8.
+- Remember me: `POST /passkeys/login` with `remember` still logs the user in through Laravel's session guard, which in laravel-rust 0.4 writes the cookie's expiry into its encrypted contents and rejects expired cookies. Remember cookies issued before the upgrade have no expiry, so users who chose "remember me" sign in again once their session expires. The cookie lifetime (400 days by default) is set with `AuthConfig::remember_for`. See the [laravel-rust upgrade guide](https://github.com/laravel/rust-framework/blob/v0.4.0/docs/upgrade.md).
+- `webauthn-rs-core` 0.6.3 (was 0.6.2), #7.
 
 ## 0.4.0 — 2026-12-10
 
