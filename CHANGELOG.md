@@ -2,6 +2,13 @@
 
 All notable changes to this package are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.6.0 — 2026-12-24
+
+### Changed
+
+- Requires laravel-rust 0.5 (`laravel-rust = "0.5"`). The crate needed no code changes. Applications on laravel-rust 0.4 keep using 0.5.x. Applications follow the [laravel-rust upgrade guide](https://github.com/laravel/rust-framework/blob/v0.5.0/docs/upgrade.md).
+- Dependency updates in the lockfile, including tokio 1.55.0, libc 0.2.192 and uuid 1.30.0.
+
 ## 0.5.0 — 2026-12-17
 
 ### Changed
